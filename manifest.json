@@ -1,0 +1,20 @@
+{
+  "name": "نظام إدارة هامبا جوس",
+  "short_name": "هامبا جوس",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1e40af",
+  "icons": [
+    {
+      "src": "https://i.postimg.cc/6QZzFR1n/icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "https://i.postimg.cc/xT97HsFD/icon_512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>نظام إدارة هامبا جوس</title>
+    <!-- إضافة دعم الأيقونات للظهور كتطبيق عند الحفظ على سطح المكتب -->
+    <link rel="icon" type="image/png" href="https://i.postimg.cc/6QZzFR1n/icon.png">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3144/3144467.png">
+     <link rel="manifest" href="manifest.json">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- PWA meta tags -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="application-name" content="هامبا جوس">
+    <meta name="theme-color" content="#1e40af">
+    <meta name="description" content="تطبيق إدارة العمليات هامبا جوس - يعمل كتطبيق ويب تقدمي (PWA)">
+    <link rel="apple-touch-icon" sizes="192x192" href="https://i.postimg.cc/6QZzFR1n/icon.png">
+    <link rel="apple-touch-icon" sizes="512x512" href="https://i.postimg.cc/xT97HsFD/icon_512.png">
+    <style>
+        body { font-family: 'Cairo', sans-serif; background-color: #f8fafc; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .nav-btn.active { border-bottom: 4px solid #2563eb; color: #2563eb; background-color: #eff6ff; }
+        .nav-btn { display: flex; align-items: center; gap: 8px; transition: all 0.3s; }
+        .loader { border: 4px solid #f3f3f3; border-top: 4px solid #2563eb; border-radius: 50%; width: 30px; height: 30px; animation: spin 1s linear infinite; display: none; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        /* تحسينات الطباعة */
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white; padding: 0; }
+            .max-w-6xl { box-shadow: none; border: none; width: 100%; max-width: 100%; }
+            #pdf-content { display: block !important; border: none !important; }
+        }
+    </style>
+</head>
+<body class="p-2 md:p-6">
+
+    <div class="max-w-6xl mx-auto bg-white shadow-xl rounded-2xl overflow-hidden">
+        <!-- PWA Install Banner (اختياري) -->
+        <div id="pwa-install-banner" style="display:none;" class="fixed bottom-4 left-4 right-4 bg-blue-100 border border-blue-300 rounded-lg p-4 flex items-center justify-between z-50">
+            <span>يمكنك تثبيت التطبيق على جهازك لتجربة أفضل!</span>
+            <button id="pwa-install-btn" class="bg-blue-700 text-white px-4 py-2 rounded">تثبيت التطبيق</button>
+        </div>
+            <!-- PWA Service Worker Registration -->
+            <script>
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', function() {
+                    navigator.serviceWorker.register('./sw.js').then(function(registration) {
+                        // Registration successful
+                        // console.log('ServiceWorker registration successful with scope: ', registration.scope);
+                    }, function(err) {
+                        // Registration failed
+                        // console.log('ServiceWorker registration failed: ', err);
+                    });
+                });
+            }
+
+            // PWA Install Prompt
+            let deferredPrompt;
+            const banner = document.getElementById('pwa-install-banner');
+            const installBtn = document.getElementById('pwa-install-btn');
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                if(banner) banner.style.display = 'flex';
+            });
+            if(installBtn) {
+                installBtn.addEventListener('click', async () => {
+                    if (deferredPrompt) {
+                        deferredPrompt.prompt();
+                        const { outcome } = await deferredPrompt.userChoice;
+                        if (outcome === 'accepted') {
+                            banner.style.display = 'none';
+                        }
+                        deferredPrompt = null;
+                    }
+                });
+            }
+            // إخفاء البانر بعد التثبيت
+            window.addEventListener('appinstalled', () => {
+                if(banner) banner.style.display = 'none';
+            });
+            </script>
+        
+        <!-- Header with Icon -->
+        <div class="bg-blue-800 p-6 text-white text-center no-print flex flex-col items-center justify-center gap-2">
+            <div class="bg-white p-2 rounded-full shadow-lg">
+                <img src="https://i.postimg.cc/xT97HsFD/icon_512.png" alt="Logo" class="w-12 h-12">
+            </div>
+            <div>
+                <h1 class="text-2xl font-bold">نظام إدارة العمليات - هامبا جوس</h1>
+                <p class="text-blue-100 text-sm mt-1">لوحة التحكم الموحدة للفرع</p>
+            </div>
+        </div>
+
+        <!-- Navigation with Icons -->
+        <nav class="flex overflow-x-auto bg-gray-50 border-b no-print">
+            <button onclick="showTab('dashboard')" id="btn-dashboard" class="nav-btn px-6 py-4 font-bold active whitespace-nowrap">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="15" rx="1"/></svg>
+                الداشبورد
+            </button>
+            <button onclick="showTab('mall')" id="btn-mall" class="nav-btn px-6 py-4 font-bold whitespace-nowrap">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+                مشتريات المول
+            </button>
+            <button onclick="showTab('expenses')" id="btn-expenses" class="nav-btn px-6 py-4 font-bold whitespace-nowrap">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                المصروفات
+            </button>
+            <button onclick="showTab('fruit')" id="btn-fruit" class="nav-btn px-6 py-4 font-bold whitespace-nowrap">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8a8 8 0 0 1-10 10Z"/><path d="M6.1 15.1a1 1 0 0 1 1.2.7l.7 2.1"/><path d="m11 22 2-5"/></svg>
+                طلبيات الفاكهة
+            </button>
+            <button onclick="showTab('revenue')" id="btn-revenue" class="nav-btn px-6 py-4 font-bold whitespace-nowrap">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12V2"/><path d="M20.24 12.24a10 10 0 1 0-16.48 0"/><path d="M12 12 5.6 5.6"/></svg>
+                الإيراد اليومي
+            </button>
+            <button onclick="showTab('reports')" id="btn-reports" class="nav-btn px-6 py-4 font-bold whitespace-nowrap">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+                التقارير والطباعة
+            </button>
+        </nav>
+
+        <div class="p-4 md:p-8">
+            
+            <!-- Dashboard -->
+            <div id="dashboard" class="tab-content active no-print">
+                <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                    <h2 class="text-xl font-bold text-gray-700">مؤشرات الأداء اليومي</h2>
+                    <input type="date" id="dash-date" onchange="loadDashboardData()" class="border p-2 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                    <div class="bg-emerald-50 p-5 rounded-xl border border-emerald-100 shadow-sm">
+                        <p class="text-xs text-emerald-600 font-bold uppercase mb-1">إجمالي الإيراد</p>
+                        <h3 id="stat-revenue" class="text-2xl font-bold text-emerald-700">0.00</h3>
+                    </div>
+                    <div class="bg-rose-50 p-5 rounded-xl border border-rose-100 shadow-sm">
+                        <p class="text-xs text-rose-600 font-bold uppercase mb-1">المصروفات العامة</p>
+                        <h3 id="stat-expenses" class="text-2xl font-bold text-rose-700">0.00</h3>
+                    </div>
+                    <div class="bg-amber-50 p-5 rounded-xl border border-amber-100 shadow-sm">
+                        <p class="text-xs text-amber-600 font-bold uppercase mb-1">المشتريات والفاكهة</p>
+                        <h3 id="stat-total-costs" class="text-2xl font-bold text-amber-700">0.00</h3>
+                    </div>
+                    <div class="bg-blue-50 p-5 rounded-xl border border-blue-100 shadow-sm">
+                        <p class="text-xs text-blue-600 font-bold uppercase mb-1">الربح الصافي</p>
+                        <h3 id="stat-net" class="text-2xl font-bold text-blue-700">0.00</h3>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white p-4 border rounded-xl shadow-sm h-80"><canvas id="barChart"></canvas></div>
+                    <div class="bg-white p-4 border rounded-xl shadow-sm h-80"><canvas id="pieChart"></canvas></div>
+                </div>
+            </div>
+
+            <!-- Mall Tab -->
+            <div id="mall" class="tab-content no-print">
+                <h2 class="text-xl font-bold mb-6 text-blue-800 border-b pb-2">بيان مشتريات المول</h2>
+                <form id="form-mall" onsubmit="event.preventDefault(); submitData('مشتريات المول', 'form-mall')">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div><label class="block text-sm font-bold mb-1">التاريخ</label><input type="date" name="date" class="w-full border p-2 rounded" required></div>
+                        <div><label class="block text-sm font-bold mb-1">اسم المنتج</label><input type="text" name="product" placeholder="مثال: أكواب بلاستيك" class="w-full border p-2 rounded" required></div>
+                        <div><label class="block text-sm font-bold mb-1">وحدة القياس</label><input type="text" name="unit" value="قطعة" class="w-full border p-2 rounded"></div>
+                        <div><label class="block text-sm font-bold mb-1">سعر الوحدة</label><input type="number" step="0.01" name="price" oninput="calculateRowTotal('form-mall')" class="w-full border p-2 rounded" required></div>
+                        <div><label class="block text-sm font-bold mb-1">الكمية</label><input type="number" step="0.01" name="qty" oninput="calculateRowTotal('form-mall')" class="w-full border p-2 rounded" required></div>
+                        <div><label class="block text-sm font-bold mb-1 text-blue-600">الإجمالي</label><input type="number" name="total" readonly class="w-full border p-2 rounded bg-blue-50 font-bold"></div>
+                    </div>
+                    <button type="submit" class="w-full bg-blue-700 text-white p-3 rounded-lg mt-8 font-bold hover:bg-blue-800 transition">حفظ في مشتريات المول</button>
+                </form>
+            </div>
+
+            <!-- Expenses Tab -->
+            <div id="expenses" class="tab-content no-print">
+                <h2 class="text-xl font-bold mb-6 text-rose-800 border-b pb-2">بيان المصروفات العامة</h2>
+                <form id="form-expenses" onsubmit="event.preventDefault(); submitData('المصروفات', 'form-expenses')">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div><label class="block text-sm font-bold mb-1">التاريخ</label><input type="date" name="date" class="w-full border p-2 rounded" required></div>
+                        <div><label class="block text-sm font-bold mb-1">بيان الصرف</label><input type="text" name="desc" placeholder="مثال: كهرباء / إيجار" class="w-full border p-2 rounded" required></div>
+                        <div><label class="block text-sm font-bold mb-1">المستفيد</label><input type="text" name="beneficiary" class="w-full border p-2 rounded" required></div>
+                        <div><label class="block text-sm font-bold mb-1 text-rose-600">المبلغ</label><input type="number" step="0.01" name="amount" class="w-full border p-2 rounded font-bold" required></div>
+                        <div class="md:col-span-2"><label class="block text-sm font-bold mb-1">ملاحظات إضافية</label><input type="text" name="notes" class="w-full border p-2 rounded"></div>
+                    </div>
+                    <button type="submit" class="w-full bg-rose-700 text-white p-3 rounded-lg mt-8 font-bold hover:bg-rose-800 transition">حفظ المصروف</button>
+                </form>
+            </div>
+
+            <!-- Fruit Tab -->
+            <div id="fruit" class="tab-content no-print">
+                <h2 class="text-xl font-bold mb-6 text-orange-800 border-b pb-2">بيان طلبيات الفاكهة</h2>
+                <form id="form-fruit" onsubmit="event.preventDefault(); submitData('طلبيات الفاكهه', 'form-fruit')">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div><label class="block text-sm font-bold mb-1">التاريخ</label><input type="date" name="date" class="w-full border p-2 rounded" required></div>
+                        <div><label class="block text-sm font-bold mb-1">الصنف</label><input type="text" name="item" placeholder="مثال: برتقال" class="w-full border p-2 rounded" required></div>
+                        <div><label class="block text-sm font-bold mb-1">سعر الكيلو / الوحدة</label><input type="number" step="0.01" name="price" oninput="calculateRowTotal('form-fruit')" class="w-full border p-2 rounded" required></div>
+                        <div><label class="block text-sm font-bold mb-1">الكمية</label><input type="number" step="0.01" name="qty" oninput="calculateRowTotal('form-fruit')" class="w-full border p-2 rounded" required></div>
+                        <div><label class="block text-sm font-bold mb-1 text-orange-600">الإجمالي</label><input type="number" name="total" readonly class="w-full border p-2 rounded bg-orange-50 font-bold"></div>
+                        <input type="hidden" name="unit" value="كجم">
+                    </div>
+                    <button type="submit" class="w-full bg-orange-600 text-white p-3 rounded-lg mt-8 font-bold hover:bg-orange-700 transition">حفظ طلبية الفاكهة</button>
+                </form>
+            </div>
+
+            <!-- Revenue Tab -->
+            <div id="revenue" class="tab-content no-print">
+                <h2 class="text-xl font-bold mb-6 text-emerald-800 border-b pb-2">بيان الإيراد اليومي</h2>
+                <form id="form-revenue" onsubmit="event.preventDefault(); submitData('الإيراد', 'form-revenue')">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div><label class="block text-sm font-bold mb-1">التاريخ</label><input type="date" name="date" class="w-full border p-2 rounded" required></div>
+                        <div><label class="block text-sm font-bold mb-1">مبيعات الكاش</label><input type="number" step="0.01" name="cash" id="rev-cash" oninput="calculateRevTotal()" class="w-full border p-2 rounded" required></div>
+                        <div><label class="block text-sm font-bold mb-1">مبيعات الفيزا</label><input type="number" step="0.01" name="visa" id="rev-visa" oninput="calculateRevTotal()" class="w-full border p-2 rounded" required></div>
+                        <div class="md:col-span-3"><label class="block text-sm font-bold mb-1 text-emerald-600">المجموع الكلي للإيراد</label><input type="number" name="total" id="rev-total" readonly class="w-full border p-3 rounded bg-emerald-50 text-xl font-black text-center"></div>
+                    </div>
+                    <button type="submit" class="w-full bg-emerald-700 text-white p-3 rounded-lg mt-8 font-bold hover:bg-emerald-800 transition">اعتماد الإيراد</button>
+                </form>
+            </div>
+
+            <!-- Reports Section (The Print/PDF Part) -->
+            <div id="reports" class="tab-content">
+                <div class="no-print mb-8">
+                    <h2 class="text-xl font-bold mb-4">عرض وتحميل التقرير المالي</h2>
+                    <div class="flex flex-col md:flex-row gap-4 bg-gray-50 p-6 rounded-xl border">
+                        <div class="flex-grow">
+                            <label class="block text-xs font-bold mb-1 text-gray-500">اختر تاريخ التقرير</label>
+                            <input type="date" id="rep-date" class="w-full border p-2 rounded-lg">
+                        </div>
+                        <button onclick="fetchFullReport()" class="bg-blue-600 text-white px-8 py-2 rounded-lg font-bold hover:bg-blue-700 self-end">إنشاء التقرير</button>
+                    </div>
+                </div>
+
+                <!-- Printable Content -->
+                <div id="pdf-content" class="hidden p-8 border bg-white rounded-lg shadow-sm">
+                    <!-- Report Header -->
+                    <div class="flex justify-between items-start border-b-2 border-blue-800 pb-4 mb-6">
+                        <div>
+                            <h1 id="print-report-title" class="text-2xl font-black text-blue-900"></h1>
+                            <p class="text-lg font-bold text-gray-700 mt-1">الفرع: <span id="print-branch-name" class="text-blue-700"></span></p>
+                        </div>
+                        <div class="text-left">
+                            <p class="font-bold">التاريخ: <span id="print-date" class="text-gray-800"></span></p>
+                            <p class="text-xs text-gray-400 mt-1">وقت التوليد: <span id="generation-time"></span></p>
+                        </div>
+                    </div>
+
+                    <!-- Details Sections -->
+                    <div class="space-y-6">
+                        <!-- Mall Purchases Section -->
+                        <div>
+                            <h3 class="bg-blue-100 p-2 font-bold text-blue-800 rounded-t border-r-4 border-blue-800">بيان مشتريات المول</h3>
+                            <table class="w-full border text-sm">
+                                <thead class="bg-gray-50"><tr><th class="border p-2 text-right">البند / المنتج</th><th class="border p-2 text-left w-32">المبلغ</th></tr></thead>
+                                <tbody id="print-mall-list"></tbody>
+                            </table>
+                        </div>
+
+                        <!-- Fruit Orders Section -->
+                        <div>
+                            <h3 class="bg-orange-100 p-2 font-bold text-orange-800 rounded-t border-r-4 border-orange-800">بيان طلبية الفاكهة</h3>
+                            <table class="w-full border text-sm">
+                                <thead class="bg-gray-50"><tr><th class="border p-2 text-right">الصنف</th><th class="border p-2 text-left w-32">المبلغ</th></tr></thead>
+                                <tbody id="print-fruit-list"></tbody>
+                            </table>
+                        </div>
+
+                        <!-- Expenses Section -->
+                        <div>
+                            <h3 class="bg-rose-100 p-2 font-bold text-rose-800 rounded-t border-r-4 border-rose-800">بيان المصروفات العامة</h3>
+                            <table class="w-full border text-sm">
+                                <thead class="bg-gray-50"><tr><th class="border p-2 text-right">بيان الصرف</th><th class="border p-2 text-left w-32">المبلغ</th></tr></thead>
+                                <tbody id="print-expense-list"></tbody>
+                            </table>
+                        </div>
+
+                        <!-- Financial Summary Footer -->
+                        <div class="grid grid-cols-2 gap-0 mt-8 border-2 border-black">
+                            <div class="p-3 border-b border-l bg-gray-50 font-bold">إجمالي الإيراد اليومي</div>
+                            <div id="print-total-revenue" class="p-3 border-b text-left font-bold"></div>
+                            <div class="p-3 border-b border-l bg-gray-50 font-bold">إجمالي التكاليف والمصروفات</div>
+                            <div id="print-total-costs" class="p-3 border-b text-left font-bold"></div>
+                            <div class="p-3 bg-blue-900 text-white font-black text-lg">هامش الربح / الخسارة</div>
+                            <div id="print-net-profit" class="p-3 bg-blue-900 text-white text-left font-black text-lg"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4 mt-8 no-print">
+                    <button id="pdf-btn" onclick="downloadPDF()" class="hidden bg-red-600 hover:bg-red-700 text-white p-4 rounded-xl font-bold flex items-center justify-center gap-2 shadow-lg transition">تحميل التقرير PDF</button>
+                    <button id="print-btn" onclick="window.print()" class="hidden bg-gray-800 hover:bg-gray-900 text-white p-4 rounded-xl font-bold flex items-center justify-center gap-2 shadow-lg transition">طباعة فورية</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Global UI Elements -->
+        <div id="loader-box" class="flex flex-col items-center pb-8 hidden no-print">
+            <div class="loader"></div>
+            <p class="mt-2 text-blue-600 font-bold text-sm">جاري جلب البيانات من هامبا جوس...</p>
+        </div>
+        <div id="msg" class="text-center p-4 font-bold hidden no-print rounded-b-2xl"></div>
+    </div>
+
+    <script>
+        let bChart, pChart;
+        // التأكد من أن دوال Google Apps Script متاحة أو محاكاتها للاختبار
+        const isGas = typeof google !== 'undefined' && google.script && google.script.run;
+
+        function showTab(id) {
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            
+            const tab = document.getElementById(id);
+            const btn = document.getElementById('btn-'+id);
+            
+            if (tab) tab.classList.add('active');
+            if (btn) btn.classList.add('active');
+            
+            if(id === 'dashboard') loadDashboardData();
+        }
+
+        function calculateRowTotal(formId) {
+            const f = document.getElementById(formId);
+            if (!f) return;
+            const p = parseFloat(f.price.value) || 0;
+            const q = parseFloat(f.qty.value) || 0;
+            f.total.value = (p * q).toFixed(2);
+        }
+
+        function calculateRevTotal() {
+            const c = parseFloat(document.getElementById('rev-cash').value) || 0;
+            const v = parseFloat(document.getElementById('rev-visa').value) || 0;
+            const totalEl = document.getElementById('rev-total');
+            if (totalEl) totalEl.value = (c + v).toFixed(2);
+        }
+
+        function submitData(sheet, formId) {
+            const form = document.getElementById(formId);
+            if (!form) return;
+            
+            if(!isGas) {
+                console.warn("بيئة Google Apps Script غير متوفرة");
+                showMsg("لا يمكن الحفظ: بيئة جوجل غير متوفرة", false);
+                return;
+            }
+
+            const data = Object.fromEntries(new FormData(form).entries());
+            setLoading(true);
+            
+            google.script.run
+                .withSuccessHandler(res => {
+                    setLoading(false);
+                    showMsg(res.message, res.success);
+                    if(res.success) {
+                        form.reset();
+                        if(data.date === document.getElementById('dash-date').value) loadDashboardData();
+                    }
+                })
+                .withFailureHandler(err => {
+                    setLoading(false);
+                    showMsg("خطأ في الاتصال بالسيرفر", false);
+                })
+                .saveToSheet(sheet, data);
+        }
+
+        function loadDashboardData() {
+            const dateInput = document.getElementById('dash-date');
+            if (!dateInput) return;
+            const date = dateInput.value;
+            if(!date) return;
+
+            if(!isGas) {
+                updateStats({revenue: 0, mall: 0, expenses: 0, fruit: 0, net: 0});
+                drawCharts({mall: 0, expenses: 0, fruit: 0, revenue: 0});
+                return;
+            }
+
+            google.script.run
+                .withSuccessHandler(data => {
+                    updateStats(data);
+                    drawCharts(data);
+                })
+                .getReportData(date);
+        }
+
+        function fetchFullReport() {
+            const dateInput = document.getElementById('rep-date');
+            if (!dateInput) return;
+            const date = dateInput.value;
+            if(!date) return alert("الرجاء اختيار التاريخ أولاً");
+            
+            setLoading(true);
+            google.script.run
+                .withSuccessHandler(data => {
+                    setLoading(false);
+                    if(data.empty) {
+                        alert("لا توجد سجلات لهذا اليوم في فرع هامبا جوس");
+                    } else {
+                        renderPDF(data);
+                    }
+                })
+                .withFailureHandler(err => {
+                    setLoading(false);
+                    alert("فشل جلب التقرير من السيرفر");
+                })
+                .getReportData(date);
+        }
+
+        function updateStats(data) {
+            document.getElementById('stat-revenue').innerText = (data.revenue || 0).toFixed(2);
+            document.getElementById('stat-expenses').innerText = (data.expenses || 0).toFixed(2);
+            const totalCosts = (data.mall || 0) + (data.fruit || 0);
+            document.getElementById('stat-total-costs').innerText = totalCosts.toFixed(2);
+            
+            const netEl = document.getElementById('stat-net');
+            const netVal = data.net || 0;
+            netEl.innerText = netVal.toFixed(2);
+            netEl.style.color = netVal >= 0 ? '#10b981' : '#e11d48';
+        }
+
+        function drawCharts(data) {
+            if(bChart) bChart.destroy();
+            if(pChart) pChart.destroy();
+
+            const barCtx = document.getElementById('barChart');
+            const pieCtx = document.getElementById('pieChart');
+            
+            if (!barCtx || !pieCtx) return;
+
+            bChart = new Chart(barCtx.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: ['مشتريات مول', 'مصروفات', 'فاكهة', 'إيراد كلي'],
+                    datasets: [{
+                        label: 'المبالغ',
+                        data: [data.mall||0, data.expenses||0, data.fruit||0, data.revenue||0],
+                        backgroundColor: ['#3b82f6', '#f43f5e', '#f59e0b', '#10b981'],
+                        borderRadius: 8
+                    }]
+                },
+                options: { maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+
+            pChart = new Chart(pieCtx.getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['مشتريات مول', 'مصروفات', 'فاكهة'],
+                    datasets: [{
+                        data: [data.mall||0, data.expenses||0, data.fruit||0],
+                        backgroundColor: ['#3b82f6', '#f43f5e', '#f59e0b']
+                    }]
+                },
+                options: { maintainAspectRatio: false, plugins: { title: { display: true, text: 'توزيع التكاليف' } } }
+            });
+        }
+
+        function renderPDF(data) {
+            document.getElementById('print-report-title').innerText = data.reportTitle;
+            document.getElementById('print-branch-name').innerText = data.branchName;
+            document.getElementById('print-date').innerText = data.date;
+            document.getElementById('generation-time').innerText = new Date().toLocaleString('ar-EG');
+
+            const renderList = (items, elementId) => {
+                const el = document.getElementById(elementId);
+                if(!el) return;
+                if(!items || items.length === 0) {
+                    el.innerHTML = '<tr><td colspan="2" class="p-2 text-center text-gray-400 italic">لا توجد سجلات</td></tr>';
+                } else {
+                    el.innerHTML = items.map(item => `
+                        <tr>
+                            <td class="border p-2 text-right">${item.name}</td>
+                            <td class="border p-2 text-left font-bold">${item.amount.toFixed(2)}</td>
+                        </tr>
+                    `).join('');
+                }
+            };
+
+            renderList(data.details.mallItems, 'print-mall-list');
+            renderList(data.details.expenseItems, 'print-expense-list');
+            renderList(data.details.fruitItems, 'print-fruit-list');
+
+            document.getElementById('print-total-revenue').innerText = (data.revenue || 0).toFixed(2);
+            document.getElementById('print-total-costs').innerText = ((data.mall || 0) + (data.expenses || 0) + (data.fruit || 0)).toFixed(2);
+            document.getElementById('print-net-profit').innerText = (data.net || 0).toFixed(2);
+
+            document.getElementById('pdf-content').classList.remove('hidden');
+            document.getElementById('pdf-btn').classList.remove('hidden');
+            document.getElementById('print-btn').classList.remove('hidden');
+        }
+
+        function downloadPDF() {
+            const el = document.getElementById('pdf-content');
+            const date = document.getElementById('rep-date').value || 'report';
+            const opt = {
+                margin: [0.5, 0.5],
+                filename: `HambaJuice_Report_${date}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2 },
+                jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' }
+            };
+            html2pdf().set(opt).from(el).save();
+        }
+
+        function setLoading(s) { 
+            const lb = document.getElementById('loader-box');
+            if (lb) lb.style.display = s ? 'flex' : 'none'; 
+        }
+
+        function showMsg(m, s) {
+            const el = document.getElementById('msg');
+            if (!el) return;
+            el.innerText = m;
+            el.className = `text-center p-4 font-bold ${s ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`;
+            el.classList.remove('hidden');
+            setTimeout(() => el.classList.add('hidden'), 5000);
+        }
+
+        // تهيئة التواريخ والبيانات عند التحميل
+        document.addEventListener('DOMContentLoaded', () => {
+            const today = new Date().toISOString().split('T')[0];
+            document.querySelectorAll('input[type="date"]').forEach(i => i.value = today);
+            loadDashboardData();
+        });
+    </script>
+       <script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js')
+      .then(() => console.log("Hamba Juice PWA: Registered"))
+      .catch((err) => console.log("PWA Error:", err));
+  }
+</script>
+</body>
+</html>
